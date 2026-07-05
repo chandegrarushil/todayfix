@@ -1,0 +1,154 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+/// User Model
+/// Stores details of administrators, registered business owners, and regular users.
+model User {
+  id         Int        @id @default(autoincrement())
+  name       String
+  email      String     @unique
+  password   String
+  phone      String
+  role       String     @default("USER") // "USER" or "ADMIN"
+  status     String     @default("ACTIVE") // "ACTIVE" or "INACTIVE"
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  businesses Business[]
+  reviews    Review[]
+  enquiries  Enquiry[]
+
+  // New Profile Fields
+  photoUrl   String?
+  city       String?
+  state      String?
+  country    String?
+  pincode    String?
+  bio        String?    @db.Text
+}
+
+/// Category Model
+/// Categorizes businesses (e.g., Plumbing, Electrician, Manufacturer).
+model Category {
+  id         Int        @id @default(autoincrement())
+  name       String     @unique
+  slug       String     @unique
+  icon       String     // Lucide icon name, e.g., "Wrench", "Lightbulb"
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  businesses Business[]
+}
+
+/// City Model
+/// Cities across India (e.g., Mumbai, Delhi, Bangalore).
+model City {
+  id         Int        @id @default(autoincrement())
+  name       String     @unique
+  slug       String     @unique
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  areas      Area[]
+  businesses Business[]
+}
+
+/// Area Model
+/// Specific localities or areas within a city (e.g., Bandra in Mumbai).
+model Area {
+  id         Int        @id @default(autoincrement())
+  name       String
+  slug       String
+  cityId     Int
+  city       City       @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  businesses Business[]
+
+  @@unique([cityId, slug]) // Ensure unique areas within a specific city
+}
+
+/// Business Model
+/// Stores details for all registered business listings.
+model Business {
+  id          Int       @id @default(autoincrement())
+  name        String
+  ownerName   String
+  email       String
+  phone       String
+  description String    @db.Text
+  address     String
+  logoUrl     String?   // URL of business logo
+  gallery     String?   // JSON array or comma-separated list of image URLs
+  status      String    @default("PENDING") // "PENDING", "APPROVED", "REJECTED"
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId  Int
+  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  cityId      Int
+  city        City      @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  areaId      Int
+  area        Area      @relation(fields: [areaId], references: [id], onDelete: Cascade)
+
+  reviews     Review[]
+  enquiries   Enquiry[]
+}
+
+/// Review Model
+/// Customer ratings and feedback reviews for approved businesses.
+model Review {
+  id         Int      @id @default(autoincrement())
+  rating     Int      // Star rating: 1 to 5
+  comment    String   @db.Text
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  businessId Int
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Enquiry Model
+/// Customer inquiries submitted directly to a business listing.
+model Enquiry {
+  id         Int      @id @default(autoincrement())
+  name       String
+  email      String
+  phone      String
+  message    String   @db.Text
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  businessId Int
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  userId     Int?     // Nullable, if inquirer is a guest (not logged in)
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+/// ContactLead Model
+/// Customer support requests submitted via the Contact Us page.
+model ContactLead {
+  id          Int      @id @default(autoincrement())
+  fullName    String
+  email       String
+  phoneNumber String
+  subject     String
+  message     String   @db.Text
+  status      String   @default("New") // "New", "In Progress", "Resolved"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
